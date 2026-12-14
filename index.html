@@ -72,13 +72,12 @@ a.btn,button.btn{display:block;width:100%;box-sizing:border-box;text-align:cente
 <label>Dónde te recogemos<input id="origen" placeholder="Colonia, calle y número"></label>
 <button id="btn-ubicacion" type="button" class="btn">📍 Usar mi ubicación</button>
 <div class="mapa-contenedor">
-  <div id="mapa-origen" class="mapa-box"></div>
   <p id="estado-origen" class="estado-mapa">Escribe dónde te recogemos para ubicarlo en el mapa.</p>
 </div>
 <label>Referencia<input id="referencia" placeholder="Ej. casa azul, junto a la tienda"></label>
 <label>A dónde vas<input id="destino"></label>
 <div class="mapa-contenedor">
-  <div id="mapa-destino" class="mapa-box"></div>
+  <div id="mapa-viaje" class="mapa-box" style="height:260px"></div>
   <p id="estado-destino" class="estado-mapa">Escribe a dónde vas para ubicarlo en el mapa.</p>
 </div>
 <label style="margin-top:12px">Fecha y hora</label>
@@ -138,17 +137,12 @@ function inicializarMapasCliente() {
     return;
   }
   try {
-    if (!mapaOrigen && $("mapa-origen")) {
-      mapaOrigen = L.map("mapa-origen").setView(IGUALA_COORDS, 14);
+    if (!mapaOrigen && $("mapa-viaje")) {
+      mapaOrigen = mapaDestino = L.map("mapa-viaje").setView(IGUALA_COORDS, 14);
       agregarCapasMapa(mapaOrigen);
-    }
-    if (!mapaDestino && $("mapa-destino")) {
-      mapaDestino = L.map("mapa-destino").setView(IGUALA_COORDS, 14);
-      agregarCapasMapa(mapaDestino);
     }
     setTimeout(() => {
       if (mapaOrigen) mapaOrigen.invalidateSize();
-      if (mapaDestino) mapaDestino.invalidateSize();
     }, 150);
   } catch (err) {
     console.error("Error inicializando mapas del cliente:", err);
@@ -232,11 +226,18 @@ async function actualizarMapaIndividual(tipo) {
         .bindPopup(globo("Destino: " + texto))
         .openPopup();
     }
-    mapaActual.setView(coords, 16);
+    encuadrarMapa();
     estadoEl.textContent = (esOrigen ? "🟢 Punto de recogida ubicado." : "🔴 Destino ubicado.");
   } else {
     estadoEl.textContent = "No se encontró exacto; prueba poner solo el nombre de la calle o colonia.";
   }
+}
+
+// Centra el mapa para que se vean los puntos marcados
+function encuadrarMapa() {
+  const puntos = [marcadorOrigen, marcadorDestino].filter(Boolean).map(m => m.getLatLng());
+  if (puntos.length === 2) mapaOrigen.fitBounds(puntos, { padding: [45, 45], maxZoom: 16 });
+  else if (puntos.length === 1) mapaOrigen.setView(puntos[0], 16);
 }
 
 let timerOrigen, timerDestino;
@@ -262,7 +263,7 @@ $("btn-ubicacion").addEventListener("click", () => {
     if (mapaOrigen) {
       if (marcadorOrigen) mapaOrigen.removeLayer(marcadorOrigen);
       marcadorOrigen = L.marker(coords, { icon: iconoOrigen }).addTo(mapaOrigen).bindPopup("Recoger aquí").openPopup();
-      mapaOrigen.setView(coords, 17);
+      encuadrarMapa();
     }
     estado.textContent = `🟢 Ubicación tomada (precisión aprox. ${Math.round(pos.coords.accuracy)} m). Agrega una referencia.`;
   }, error => {
