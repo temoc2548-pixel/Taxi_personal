@@ -400,7 +400,7 @@ function tarjeta(d) {
   };
   acciones.append(
     enlace("Responder por WhatsApp", "https://wa.me/52" + p.telefono + "?text=" + encodeURIComponent(msg), "btn-wa-cliente"),
-    enlace("Ver ruta en el mapa", "https://www.google.com/maps/dir/?api=1&origin=" + lugar(p.origen) + "&destination=" + lugar(p.destino), "btn-map-origen btn-wa-cliente"),
+    enlace("Ver ruta en el mapa", "https://www.google.com/maps/dir/" + lugar(p.origen) + "/" + lugar(p.destino), "btn-map-origen btn-wa-cliente"),
     enlace("Ver Recoger", "https://www.google.com/maps/search/?api=1&query=" + lugar(p.origen), "btn-map-origen"),
     enlace("Ver Destino", "https://www.google.com/maps/search/?api=1&query=" + lugar(p.destino), "btn-map-destino"),
     borrar);
