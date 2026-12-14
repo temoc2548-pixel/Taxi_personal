@@ -39,6 +39,7 @@ a.btn,button.btn{display:block;width:100%;box-sizing:border-box;text-align:cente
 .btn-eliminar{grid-column:1/-1;background:#52525b;margin-top:2px}
 .modal-pin{background:rgba(255,255,255,0.95);padding:18px;border-radius:14px;border:2px solid #e4e4e7;margin-bottom:16px;box-shadow:0 8px 20px rgba(0,0,0,0.08)}
 .mapa-central-box{height:180px;width:100%;border-radius:10px;border:2px solid #1a56c4;margin-top:10px;z-index:1}
+#btn-ubicacion{margin-top:8px;padding:12px;background:#18181b;color:#ffd000}
 </style>
 </head>
 <body>
@@ -69,6 +70,7 @@ a.btn,button.btn{display:block;width:100%;box-sizing:border-box;text-align:cente
 <label>Tu nombre<input id="nombre" placeholder="Ej. Juan Pérez"></label>
 <label>Tu WhatsApp (10 dígitos)<input id="telefono" type="tel" inputmode="numeric" maxlength="10" placeholder="Ej. 7331234567"></label>
 <label>Dónde te recogemos<input id="origen" placeholder="Colonia, calle y número"></label>
+<button id="btn-ubicacion" type="button" class="btn">📍 Usar mi ubicación</button>
 <div class="mapa-contenedor">
   <div id="mapa-origen" class="mapa-box"></div>
   <p id="estado-origen" class="estado-mapa">Escribe dónde te recogemos para ubicarlo en el mapa.</p>
@@ -214,6 +216,7 @@ async function actualizarMapaIndividual(tipo) {
 
   estadoEl.textContent = "Buscando ubicación en Iguala...";
   const coords = await geocodificar(texto);
+  if ($(esOrigen ? "origen" : "destino").value.trim() !== texto) return;
 
   if (coords && mapaActual) {
     if (esOrigen) {
@@ -237,6 +240,38 @@ async function actualizarMapaIndividual(tipo) {
 }
 
 let timerOrigen, timerDestino;
+
+$("btn-ubicacion").addEventListener("click", () => {
+  const boton = $("btn-ubicacion");
+  const estado = $("estado-origen");
+  if (!navigator.geolocation) {
+    estado.textContent = "Tu navegador no permite ubicarte. Escribe la dirección.";
+    return;
+  }
+  const antes = $("origen").value;
+  boton.disabled = true;
+  boton.textContent = "Ubicando...";
+  const terminar = () => { boton.disabled = false; boton.textContent = "📍 Usar mi ubicación"; };
+  navigator.geolocation.getCurrentPosition(pos => {
+    terminar();
+    if ($("origen").value !== antes) return;
+    clearTimeout(timerOrigen);
+    const coords = [pos.coords.latitude, pos.coords.longitude];
+    $("origen").value = `Mi ubicación (${coords[0].toFixed(6)},${coords[1].toFixed(6)})`;
+    actualizarEnlaces();
+    if (mapaOrigen) {
+      if (marcadorOrigen) mapaOrigen.removeLayer(marcadorOrigen);
+      marcadorOrigen = L.marker(coords, { icon: iconoOrigen }).addTo(mapaOrigen).bindPopup("Recoger aquí").openPopup();
+      mapaOrigen.setView(coords, 17);
+    }
+    estado.textContent = `🟢 Ubicación tomada (precisión aprox. ${Math.round(pos.coords.accuracy)} m). Agrega una referencia.`;
+  }, error => {
+    terminar();
+    estado.textContent = error.code === 1
+      ? "No diste permiso de ubicación. Actívalo o escribe la dirección."
+      : "No pudimos ubicarte. Enciende el GPS o escribe la dirección.";
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+});
 $("origen").addEventListener("input", () => {
   clearTimeout(timerOrigen);
   timerOrigen = setTimeout(() => actualizarMapaIndividual("origen"), 800);
@@ -246,8 +281,11 @@ $("destino").addEventListener("input", () => {
   timerDestino = setTimeout(() => actualizarMapaIndividual("destino"), 800);
 });
 
-const punto = id => encodeURIComponent($(id).value.trim() + ", Iguala de la Independencia, Guerrero");
-const puntoTexto = texto => encodeURIComponent(texto.trim() + ", Iguala de la Independencia, Guerrero");
+const punto = id => puntoTexto($(id).value);
+function puntoTexto(texto) {
+  const gps = texto.match(/^Mi ubicación \((-?[\d.]+),(-?[\d.]+)\)$/);
+  return encodeURIComponent(gps ? gps[1] + "," + gps[2] : texto.trim() + ", Iguala de la Independencia, Guerrero");
+}
 
 const enlaceRuta = () => `https://www.google.com/maps/dir/?api=1&origin=${punto("origen")}&destination=${punto("destino")}&travelmode=driving`;
 const enlacePuntoTexto = texto => `https://www.google.com/maps/search/?api=1&query=${puntoTexto(texto)}`;
@@ -341,7 +379,10 @@ function enlace(texto, url, clase) {
   a.href = url; a.target = "_blank"; a.rel = "noopener";
   return a;
 }
-const lugar = t => encodeURIComponent(t + ", Iguala de la Independencia, Guerrero");
+const lugar = t => {
+  const gps = t.match(/^Mi ubicación \((-?[\d.]+),(-?[\d.]+)\)$/);
+  return encodeURIComponent(gps ? gps[1] + "," + gps[2] : t + ", Iguala de la Independencia, Guerrero");
+};
 
 function tarjeta(d) {
   const p = d.data();
