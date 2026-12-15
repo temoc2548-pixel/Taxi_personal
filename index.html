@@ -12,7 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Taxi Iguala">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23ffaa00'/%3E%3Ctext x='50' y='72' font-size='60' text-anchor='middle'%3E🚖%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
 <style>
 /* Estilo general con degradado cálido de taxi y tarjetas limpias */
@@ -289,21 +290,13 @@ function calcularViaje() {
 
 // App instalable: ícono y manifiesto generados al abrir la página
 try {
-  const icono = n => {
-    const c = document.createElement("canvas"); c.width = c.height = n;
-    const x = c.getContext("2d");
-    x.fillStyle = "#ffaa00"; x.fillRect(0, 0, n, n);
-    x.font = `${n * 0.6}px serif`; x.textAlign = "center"; x.textBaseline = "middle";
-    x.fillText("🚖", n / 2, n / 2 + n * 0.04);
-    return c.toDataURL("image/png");
-  };
+  const icono = n => new URL("icon-" + n + ".png", location.href).href;
   const mf = { name: "Taxi Iguala", short_name: "Taxi Iguala", start_url: location.pathname, display: "standalone",
     background_color: "#fff8d6", theme_color: "#ffaa00",
     icons: [192, 512].map(n => ({ src: icono(n), sizes: n + "x" + n, type: "image/png", purpose: "any" })) };
   const l = document.createElement("link"); l.rel = "manifest";
   l.href = URL.createObjectURL(new Blob([JSON.stringify(mf)], { type: "application/manifest+json" }));
   document.head.appendChild(l);
-  const t = document.createElement("link"); t.rel = "apple-touch-icon"; t.href = icono(180); document.head.appendChild(t);
 } catch (e) {}
 
 // Guarda las coordenadas donde el cliente suelta el punto
@@ -373,13 +366,14 @@ $("telefono").addEventListener("input", e => {
   e.target.value = n.slice(0, 10);
 });
 
-// Recuerda nombre y WhatsApp en este teléfono
+// Recuerda nombre y WhatsApp en este teléfono; lo demás sale en blanco al actualizar
 ["nombre", "telefono"].forEach(id => {
   try { $(id).value = localStorage.getItem("taxi-" + id) || ""; } catch (e) {}
   $(id).addEventListener("change", () => {
     try { localStorage.setItem("taxi-" + id, $(id).value.trim()); } catch (e) {}
   });
 });
+["origen", "referencia", "destino"].forEach(id => { $(id).value = ""; $(id).autocomplete = "off"; });
 
 const punto = id => puntoTexto($(id).value);
 function puntoTexto(texto) {
