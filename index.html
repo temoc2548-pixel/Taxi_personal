@@ -19,6 +19,7 @@ input{box-sizing:border-box;width:100%;padding:12px;margin-top:4px;background:#f
 input:focus{outline:none;border-color:#ffaa00;box-shadow:0 0 0 3px rgba(255,170,0,0.25)}
 a.btn,button.btn{display:block;width:100%;box-sizing:border-box;text-align:center;background:linear-gradient(135deg,#0b6b3a 0%,#095730 100%);color:#fff;padding:15px;border:none;border-radius:10px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;box-shadow:0 4px 12px rgba(11,107,58,0.25)}
 #ruta{background:linear-gradient(135deg,#1a56c4 0%,#123f94 100%);margin:16px 0 10px;box-shadow:0 4px 12px rgba(26,86,196,0.25)}
+input.invalido{border-color:#b00020 !important;box-shadow:0 0 0 3px rgba(176,0,32,0.2) !important}
 #aviso{color:#b00020;font-weight:600;min-height:1.2em}
 .mapa-contenedor{margin-top:8px;margin-bottom:6px}
 .mapa-box{height:190px;width:100%;border-radius:10px;border:2px solid #d4d4d8;z-index:1}
@@ -77,8 +78,8 @@ a.btn,button.btn{display:block;width:100%;box-sizing:border-box;text-align:cente
 <label>Referencia<input id="referencia" placeholder="Ej. casa azul, junto a la tienda"></label>
 <label>A dónde vas<input id="destino"></label>
 <div class="mapa-contenedor">
-  <p style="margin:0 0 8px;padding:10px;background:#fff8d6;border-left:4px solid #ffaa00;border-radius:8px;font-size:14px;font-weight:600">👆 ¿Tu destino no aparece en el mapa? Tócalo directamente en el mapa para marcarlo.</p>
-  <div id="mapa-viaje" class="mapa-box" style="height:260px"></div>
+  <p style="margin:0 0 8px;padding:10px;background:#fff8d6;border-left:4px solid #ffaa00;border-radius:8px;font-size:14px;font-weight:600">👆 ¿Tu destino no aparece en el mapa? Tócalo directamente en el mapa para marcarlo. Con dos dedos puedes mover o acercar el mapa.</p>
+  <div id="mapa-viaje" class="mapa-box" style="height:240px"></div>
   <p id="estado-destino" class="estado-mapa">Escribe a dónde vas o toca el mapa para marcarlo.</p>
 </div>
 <label style="margin-top:12px">Fecha y hora</label>
@@ -139,7 +140,7 @@ function inicializarMapasCliente() {
   }
   try {
     if (!mapaOrigen && $("mapa-viaje")) {
-      mapaOrigen = mapaDestino = L.map("mapa-viaje").setView(IGUALA_COORDS, 14);
+      mapaOrigen = mapaDestino = L.map("mapa-viaje", { dragging: !L.Browser.mobile }).setView(IGUALA_COORDS, 14);
       agregarCapasMapa(mapaOrigen);
       // Toca el mapa para poner o mover el destino
       mapaDestino.on("click", e => {
@@ -301,6 +302,11 @@ $("btn-ubicacion").addEventListener("click", () => {
 // Busca solo al terminar de escribir (el servicio gratuito limita las búsquedas)
 ["origen", "destino"].forEach(id => $(id).addEventListener("change", () => actualizarMapaIndividual(id)));
 
+// Enter cierra el teclado y busca la dirección
+["origen", "destino"].forEach(id => $(id).addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); e.target.blur(); }
+}));
+
 // Fecha y hora actuales por defecto
 function ponerAhora() {
   const d = new Date();
@@ -391,8 +397,21 @@ const ver = (id, si) => $(id).classList.toggle("oculto", !si);
 
 $("pedir").addEventListener("click", async () => {
   const [nombre, telefono, origen, referencia, destino, fecha, hora] = ["nombre", "telefono", "origen", "referencia", "destino", "fecha", "hora"].map(i => $(i).value.trim());
-  if (!nombre || !/^\d{10}$/.test(telefono) || !origen || !destino || !fecha || !hora) {
-    $("aviso").textContent = "Completa tu nombre, tu WhatsApp a 10 dígitos, recogida, destino, fecha y hora.";
+  const faltantes = [
+    ["nombre", !nombre, "Escribe tu nombre."],
+    ["telefono", !/^\d{10}$/.test(telefono), "Tu WhatsApp debe tener 10 dígitos."],
+    ["origen", !origen, "Escribe dónde te recogemos."],
+    ["destino", !destino, "Escribe a dónde vas o márcalo en el mapa."],
+    ["fecha", !fecha, "Elige la fecha."],
+    ["hora", !hora, "Elige la hora."]
+  ];
+  document.querySelectorAll("input.invalido").forEach(i => i.classList.remove("invalido"));
+  const errores = faltantes.filter(f => f[1]);
+  if (errores.length) {
+    errores.forEach(f => $(f[0]).classList.add("invalido"));
+    $("aviso").textContent = errores[0][2];
+    $(errores[0][0]).scrollIntoView({ behavior: "smooth", block: "center" });
+    $(errores[0][0]).focus({ preventScroll: true });
     return;
   }
   $("aviso").textContent = "";
@@ -404,6 +423,7 @@ $("pedir").addEventListener("click", async () => {
     $("aviso").textContent = "";
     ver("formulario-viaje", false);
     ver("confirmacion-cliente", true);
+    $("confirmacion-cliente").scrollIntoView({ behavior: "smooth", block: "center" });
   } catch (e) {
     console.error(e);
     $("aviso").textContent = "No se pudo enviar tu solicitud. Intenta de nuevo.";
@@ -412,6 +432,8 @@ $("pedir").addEventListener("click", async () => {
   $("pedir").disabled = false;
   $("pedir").textContent = "Solicitar taxi ahora";
 });
+
+document.addEventListener("input", e => e.target.classList.remove("invalido"));
 
 function nodo(etiqueta, texto, clase) {
   const e = document.createElement(etiqueta);
