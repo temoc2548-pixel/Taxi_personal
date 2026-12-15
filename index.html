@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Taxi independiente Iguala, Gro.</title>
+<meta name="description" content="Pide tu taxi en Iguala fácil y rápido. Marca tu recogida y destino en el mapa.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Taxi independiente Iguala, Gro.">
+<meta property="og:description" content="Pide tu taxi en Iguala fácil y rápido. Marca tu recogida y destino en el mapa.">
+<meta name="theme-color" content="#ffaa00">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Taxi Iguala">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23ffaa00'/%3E%3Ctext x='50' y='72' font-size='60' text-anchor='middle'%3E🚖%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
 <style>
 /* Estilo general con degradado cálido de taxi y tarjetas limpias */
@@ -20,6 +29,8 @@ input:focus{outline:none;border-color:#ffaa00;box-shadow:0 0 0 3px rgba(255,170,
 a.btn,button.btn{display:block;width:100%;box-sizing:border-box;text-align:center;background:linear-gradient(135deg,#0b6b3a 0%,#095730 100%);color:#fff;padding:15px;border:none;border-radius:10px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;box-shadow:0 4px 12px rgba(11,107,58,0.25)}
 #ruta{background:linear-gradient(135deg,#1a56c4 0%,#123f94 100%);margin:16px 0 10px;box-shadow:0 4px 12px rgba(26,86,196,0.25)}
 input.invalido{border-color:#b00020 !important;box-shadow:0 0 0 3px rgba(176,0,32,0.2) !important}
+.estado-tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#ffe37a}
+.tarjeta-pedido.cerrado{opacity:.55}
 #aviso{color:#b00020;font-weight:600;min-height:1.2em}
 .mapa-contenedor{margin-top:8px;margin-bottom:6px}
 .mapa-box{height:190px;width:100%;border-radius:10px;border:2px solid #d4d4d8;z-index:1}
@@ -68,6 +79,7 @@ input.invalido{border-color:#b00020 !important;box-shadow:0 0 0 3px rgba(176,0,3
 <!-- FORMULARIO DEL CLIENTE -->
 <section id="vista-cliente">
 <div id="formulario-viaje">
+<input id="sitio-web" name="sitio-web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
 <label>Tu nombre<input id="nombre" placeholder="Ej. Juan Pérez"></label>
 <label>Tu WhatsApp (10 dígitos)<input id="telefono" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="Ej. 7331234567"></label>
 <label>Dónde te recogemos<input id="origen" placeholder="Colonia, calle y número"></label>
@@ -249,12 +261,50 @@ async function actualizarMapaIndividual(tipo) {
 
 // Centra el mapa para que se vean los puntos marcados
 function encuadrarMapa() {
+  calcularViaje();
   const puntos = [marcadorOrigen, marcadorDestino].filter(Boolean).map(m => m.getLatLng());
   if (puntos.length === 2) mapaOrigen.fitBounds(puntos, { padding: [45, 45], maxZoom: 16 });
   else if (puntos.length === 1) mapaOrigen.setView(puntos[0], 16);
 }
 
-let timerOrigen, timerDestino;
+let timerOrigen, timerDestino, timerViaje, ultimoViaje = "";
+
+// Distancia y tiempo aproximado (servicio gratuito OSRM)
+function calcularViaje() {
+  clearTimeout(timerViaje);
+  timerViaje = setTimeout(async () => {
+    const el = $("estado-destino");
+    if (!marcadorOrigen || !marcadorDestino || !el) return;
+    const a = marcadorOrigen.getLatLng(), b = marcadorDestino.getLatLng();
+    const clave = [a.lat, a.lng, b.lat, b.lng].map(n => n.toFixed(5)).join();
+    if (clave === ultimoViaje) return;
+    ultimoViaje = clave;
+    try {
+      const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=false`);
+      const ruta = (await res.json()).routes[0];
+      el.textContent = `🚖 Aprox. ${(ruta.distance / 1000).toFixed(1)} km · ${Math.max(1, Math.round(ruta.duration / 60))} min de camino`;
+    } catch (e) { ultimoViaje = ""; }
+  }, 700);
+}
+
+// App instalable: ícono y manifiesto generados al abrir la página
+try {
+  const icono = n => {
+    const c = document.createElement("canvas"); c.width = c.height = n;
+    const x = c.getContext("2d");
+    x.fillStyle = "#ffaa00"; x.fillRect(0, 0, n, n);
+    x.font = `${n * 0.6}px serif`; x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillText("🚖", n / 2, n / 2 + n * 0.04);
+    return c.toDataURL("image/png");
+  };
+  const mf = { name: "Taxi Iguala", short_name: "Taxi Iguala", start_url: location.pathname, display: "standalone",
+    background_color: "#fff8d6", theme_color: "#ffaa00",
+    icons: [192, 512].map(n => ({ src: icono(n), sizes: n + "x" + n, type: "image/png", purpose: "any" })) };
+  const l = document.createElement("link"); l.rel = "manifest";
+  l.href = URL.createObjectURL(new Blob([JSON.stringify(mf)], { type: "application/manifest+json" }));
+  document.head.appendChild(l);
+  const t = document.createElement("link"); t.rel = "apple-touch-icon"; t.href = icono(180); document.head.appendChild(t);
+} catch (e) {}
 
 // Guarda las coordenadas donde el cliente suelta el punto
 function puntoArrastrado(tipo, marcador) {
@@ -341,6 +391,7 @@ const enlaceRuta = () => `https://www.google.com/maps/dir/?api=1&origin=${punto(
 const enlacePuntoTexto = texto => `https://www.google.com/maps/search/?api=1&query=${puntoTexto(texto)}`;
 
 const actualizarEnlaces = () => {
+  calcularViaje();
   const o = $("origen").value.trim();
   const d = $("destino").value.trim();
   $("ruta").href = (o && d) ? enlaceRuta() : "#";
@@ -379,7 +430,7 @@ window.addEventListener("DOMContentLoaded", () => {
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, updateDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyBh9bEjoCCc85xU0-uNG1JjmTBCmhgyJH0",
@@ -414,12 +465,24 @@ $("pedir").addEventListener("click", async () => {
     $(errores[0][0]).focus({ preventScroll: true });
     return;
   }
+  if ($("sitio-web").value) { // campo trampa lleno: es un programa automático
+    ver("formulario-viaje", false); ver("confirmacion-cliente", true);
+    return;
+  }
+  let ultimo = 0;
+  try { ultimo = +localStorage.getItem("taxi-ultimo") || 0; } catch (e) {}
+  const espera = Math.ceil((ultimo + 5 * 60000 - Date.now()) / 60000);
+  if (espera > 0) {
+    $("aviso").textContent = `Ya enviaste una solicitud hace poco. Espera ${espera} min o espera nuestro WhatsApp.`;
+    return;
+  }
   $("aviso").textContent = "";
   $("pedir").disabled = true;
   $("pedir").textContent = "Enviando...";
   const lento = setTimeout(() => $("aviso").textContent = "Aún no se confirma el envío. Revisa tu conexión y no cierres la página.", 10000);
   try {
     await addDoc(pedidos, { nombre, telefono, origen, referencia, destino, fecha, hora, creado: serverTimestamp() });
+    try { localStorage.setItem("taxi-ultimo", Date.now()); } catch (e) {}
     $("aviso").textContent = "";
     ver("formulario-viaje", false);
     ver("confirmacion-cliente", true);
@@ -453,17 +516,25 @@ const lugar = t => {
 
 function tarjeta(d) {
   const p = d.data();
-  const caja = nodo("div", "", "tarjeta-pedido");
+  const estado = p.estado || "nuevo";
+  const caja = nodo("div", "", "tarjeta-pedido" + (estado !== "nuevo" ? " cerrado" : ""));
   const fecha = p.fecha.split("-").reverse().join("/");
-  caja.append(nodo("h3", p.nombre), nodo("p", "WhatsApp: " + p.telefono), nodo("p", "Recoger: " + p.origen + (p.referencia ? " (" + p.referencia + ")" : "")), nodo("p", "Destino: " + p.destino), nodo("p", "Cuándo: " + fecha + " a las " + p.hora));
+  caja.append(nodo("span", { nuevo: "🆕 Nuevo", atendido: "✅ Atendido", cancelado: "❌ Cancelado" }[estado] || estado, "estado-tag"), nodo("h3", p.nombre), nodo("p", "WhatsApp: " + p.telefono), nodo("p", "Recoger: " + p.origen + (p.referencia ? " (" + p.referencia + ")" : "")), nodo("p", "Destino: " + p.destino), nodo("p", "Cuándo: " + fecha + " a las " + p.hora));
   const acciones = nodo("div", "", "acciones-pedido");
   const msg = "Hola " + p.nombre + ", recibimos tu solicitud de taxi de " + p.origen + " a " + p.destino + " (" + fecha + ", " + p.hora + "). Tu tarifa es de $";
-  const borrar = nodo("button", "Marcar atendido / Borrar", "btn-eliminar");
+  const borrar = nodo("button", "Borrar", "btn-eliminar");
   borrar.type = "button";
   borrar.onclick = async () => {
     if (borrar.dataset.seguro !== "1") { borrar.dataset.seguro = "1"; borrar.textContent = "Toca otra vez para borrar"; return; }
     try { await deleteDoc(d.ref); } catch (e) { borrar.textContent = "No se pudo borrar, intenta de nuevo"; }
   };
+  const marcar = (txt, nuevo, clase) => {
+    const b = nodo("button", txt, clase); b.type = "button";
+    b.onclick = async () => { try { await updateDoc(d.ref, { estado: nuevo }); } catch (e) { b.textContent = "No se pudo guardar"; } };
+    return b;
+  };
+  if (estado === "nuevo") acciones.append(marcar("✅ Atendido", "atendido", "btn-wa-cliente"), marcar("❌ Cancelado", "cancelado", "btn-eliminar"));
+  else acciones.append(marcar("↩️ Reabrir", "nuevo", "btn-map-origen"));
   acciones.append(
     enlace("Responder por WhatsApp", "https://wa.me/52" + p.telefono + "?text=" + encodeURIComponent(msg), "btn-wa-cliente"),
     enlace("Ver ruta en el mapa", "https://www.google.com/maps/dir/" + lugar(p.origen) + "/" + lugar(p.destino), "btn-map-origen btn-wa-cliente"),
@@ -496,18 +567,28 @@ function sonar() {
 // El navegador solo permite sonido después de un toque en la página
 document.addEventListener("click", () => { if (!$("panel-central").classList.contains("oculto")) activarSonido(); });
 
+let pantalla = null;
+async function mantenerPantalla(si) {
+  try {
+    if (si && !pantalla) { pantalla = await navigator.wakeLock.request("screen"); pantalla.addEventListener("release", () => pantalla = null); }
+    else if (!si && pantalla) await pantalla.release();
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && dejarDeEscuchar) mantenerPantalla(true); });
+
 let dejarDeEscuchar = null;
 onAuthStateChanged(auth, usuario => {
   if (dejarDeEscuchar) { dejarDeEscuchar(); dejarDeEscuchar = null; }
   $("contenedor-pedidos").replaceChildren();
   ver("login-central", !usuario);
   ver("lista-central", !!usuario);
+  mantenerPantalla(!!usuario);
   if (!usuario) return;
   let primeraCarga = true;
   dejarDeEscuchar = onSnapshot(query(pedidos, orderBy("creado", "desc")), lista => {
     if (!primeraCarga && lista.docChanges().some(c => c.type === "added")) sonar();
     primeraCarga = false;
-    $("contenedor-pedidos").replaceChildren(...(lista.empty ? [nodo("p", "Aún no hay solicitudes.")] : lista.docs.map(tarjeta)));
+    $("contenedor-pedidos").replaceChildren(...(lista.empty ? [nodo("p", "Aún no hay solicitudes.")] : [...lista.docs].sort((a, b) => (a.data().estado ? 1 : 0) - (b.data().estado ? 1 : 0)).map(tarjeta)));
   }, () => $("contenedor-pedidos").replaceChildren(nodo("p", "No se pudieron cargar las solicitudes. Revisa las reglas de Firestore y tu usuario.")));
 });
 
