@@ -77,6 +77,7 @@ a.btn,button.btn{display:block;width:100%;box-sizing:border-box;text-align:cente
 <label>Referencia<input id="referencia" placeholder="Ej. casa azul, junto a la tienda"></label>
 <label>A dónde vas<input id="destino"></label>
 <div class="mapa-contenedor">
+  <p style="margin:0 0 8px;padding:10px;background:#fff8d6;border-left:4px solid #ffaa00;border-radius:8px;font-size:14px;font-weight:600">👆 ¿Tu destino no aparece en el mapa? Tócalo directamente en el mapa para marcarlo.</p>
   <div id="mapa-viaje" class="mapa-box" style="height:260px"></div>
   <p id="estado-destino" class="estado-mapa">Escribe a dónde vas o toca el mapa para marcarlo.</p>
 </div>
@@ -241,7 +242,7 @@ async function actualizarMapaIndividual(tipo) {
     encuadrarMapa();
     estadoEl.textContent = (esOrigen ? "🟢 Punto de recogida ubicado." : "🔴 Destino ubicado.");
   } else {
-    estadoEl.textContent = "No se encontró exacto; prueba poner solo el nombre de la calle o colonia.";
+    estadoEl.textContent = (esOrigen ? "No se encontró. Usa el botón “Usar mi ubicación” o agrega una referencia." : "No se encontró. Toca el mapa para marcar tu destino.");
   }
 }
 
