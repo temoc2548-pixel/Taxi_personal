@@ -221,7 +221,8 @@ async function actualizarMapaIndividual(tipo) {
         .openPopup();
     } else {
       if (marcadorDestino) mapaDestino.removeLayer(marcadorDestino);
-      marcadorDestino = L.marker(coords, { icon: iconoDestino })
+      marcadorDestino = L.marker(coords, { icon: iconoDestino, draggable: true })
+        .on("dragend", e => puntoArrastrado("destino", e.target))
         .addTo(mapaDestino)
         .bindPopup(globo("Destino: " + texto))
         .openPopup();
@@ -241,6 +242,18 @@ function encuadrarMapa() {
 }
 
 let timerOrigen, timerDestino;
+
+// Guarda las coordenadas donde el cliente suelta el punto
+function puntoArrastrado(tipo, marcador) {
+  const esOrigen = tipo === "origen";
+  clearTimeout(esOrigen ? timerOrigen : timerDestino);
+  const { lat, lng } = marcador.getLatLng();
+  $(tipo).value = `Punto en mapa (${lat.toFixed(6)},${lng.toFixed(6)})`;
+  marcador.setPopupContent(esOrigen ? "Recoger aquí" : "Destino");
+  $(esOrigen ? "estado-origen" : "estado-destino").textContent = esOrigen
+    ? "🟢 Punto de recogida ajustado." : "🔴 Destino ajustado.";
+  actualizarEnlaces();
+}
 
 $("btn-ubicacion").addEventListener("click", () => {
   const boton = $("btn-ubicacion");
@@ -284,7 +297,7 @@ $("destino").addEventListener("input", () => {
 
 const punto = id => puntoTexto($(id).value);
 function puntoTexto(texto) {
-  const gps = texto.match(/^Mi ubicación \((-?[\d.]+),(-?[\d.]+)\)$/);
+  const gps = texto.match(/^(?:Mi ubicación|Punto en mapa) \((-?[\d.]+),(-?[\d.]+)\)$/);
   return encodeURIComponent(gps ? gps[1] + "," + gps[2] : texto.trim() + ", Iguala de la Independencia, Guerrero");
 }
 
@@ -381,7 +394,7 @@ function enlace(texto, url, clase) {
   return a;
 }
 const lugar = t => {
-  const gps = t.match(/^Mi ubicación \((-?[\d.]+),(-?[\d.]+)\)$/);
+  const gps = t.match(/^(?:Mi ubicación|Punto en mapa) \((-?[\d.]+),(-?[\d.]+)\)$/);
   return encodeURIComponent(gps ? gps[1] + "," + gps[2] : t + ", Iguala de la Independencia, Guerrero");
 };
 
