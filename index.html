@@ -490,6 +490,7 @@ $("pedir").addEventListener("click", async () => {
   const lento = setTimeout(() => $("aviso").textContent = "Aún no se confirma el envío. Revisa tu conexión y no cierres la página.", 10000);
   try {
     await addDoc(pedidos, { nombre, telefono, origen, referencia, destino, fecha, hora, creado: serverTimestamp() });
+    avisarTelegram({ nombre, telefono, origen, referencia, destino, fecha, hora });
     try { localStorage.setItem("taxi-ultimo", Date.now()); } catch (e) {}
     $("aviso").textContent = "";
     ver("formulario-viaje", false);
@@ -574,6 +575,30 @@ function sonar() {
 }
 // El navegador solo permite sonido después de un toque en la página
 document.addEventListener("click", () => { if (!$("panel-central").classList.contains("oculto")) activarSonido(); });
+
+// Aviso a Telegram: te llega cada pedido nuevo aunque la Central esté cerrada
+const TG_TOKEN = "9257388911:AAEGsiumatEKmiqwZZJvo6ZDPFn4M6Busn0";
+const TG_CHAT = "1407659158";
+function avisarTelegram(d) {
+  try {
+    const mapa = t => { const m = t.match(/\((-?[\d.]+),(-?[\d.]+)\)/); return m ? m[1] + "," + m[2] : t + ", Iguala, Guerrero"; };
+    const ruta = "https://www.google.com/maps/dir/?api=1&origin=" + encodeURIComponent(mapa(d.origen)) + "&destination=" + encodeURIComponent(mapa(d.destino));
+    const texto = "🚖 Nuevo pedido\n\n👤 " + d.nombre + "\n📱 " + d.telefono + "\n📍 Recogida: " + d.origen + (d.referencia ? "\n🏠 Ref: " + d.referencia : "") + "\n🏁 Destino: " + d.destino + "\n🕒 " + d.fecha + " " + d.hora;
+    fetch("https://api.telegram.org/bot" + TG_TOKEN + "/sendMessage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        chat_id: TG_CHAT,
+        text: texto,
+        reply_markup: { inline_keyboard: [[
+          { text: "💬 WhatsApp", url: "https://wa.me/52" + d.telefono },
+          { text: "🗺️ Ver ruta", url: ruta }
+        ]] }
+      })
+    }).catch(() => {});
+  } catch (e) {}
+}
 
 let pantalla = null;
 async function mantenerPantalla(si) {
