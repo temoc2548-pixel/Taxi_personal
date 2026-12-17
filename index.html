@@ -109,7 +109,7 @@ header::after{background:radial-gradient(circle at 25% 82%,rgba(255,255,255,.9) 
 <label>Referencia<input id="referencia" placeholder="Ej. casa azul, junto a la tienda"></label>
 <label>A dónde vas<input id="destino"></label>
 <div class="mapa-contenedor">
-  <p style="margin:0 0 8px;padding:10px;background:#e6f7ef;border-left:4px solid #19b98a;border-radius:8px;font-size:14px;font-weight:600">👆 ¿Tu destino no aparece en el mapa? Tócalo directamente en el mapa para marcarlo. Con dos dedos puedes mover o acercar el mapa.</p>
+  <p style="margin:0 0 8px;padding:10px;background:#e6f7ef;border-left:4px solid #19b98a;border-radius:8px;font-size:14px;font-weight:600">👆 ¿No aparece exacto? Toca el mapa para marcar el punto (primero tu recogida y luego tu destino) o arrastra los puntos para corregirlos. Con dos dedos puedes mover o acercar el mapa.</p>
   <div id="mapa-viaje" class="mapa-box" style="height:240px"></div>
   <p id="estado-destino" class="estado-mapa">Escribe a dónde vas o toca el mapa para marcarlo.</p>
 </div>
@@ -175,14 +175,21 @@ function inicializarMapasCliente() {
       agregarCapasMapa(mapaOrigen);
       // Toca el mapa para poner o mover el destino
       mapaDestino.on("click", e => {
-        if (!marcadorDestino) {
-          marcadorDestino = L.marker(e.latlng, { icon: iconoDestino, draggable: true })
-            .on("dragend", ev => puntoArrastrado("destino", ev.target))
+        let esO;
+        if (!marcadorOrigen) esO = true;
+        else if (!marcadorDestino) esO = false;
+        else esO = e.latlng.distanceTo(marcadorOrigen.getLatLng()) <= e.latlng.distanceTo(marcadorDestino.getLatLng());
+        const tipo = esO ? "origen" : "destino";
+        let mk = esO ? marcadorOrigen : marcadorDestino;
+        if (!mk) {
+          mk = L.marker(e.latlng, { icon: esO ? iconoOrigen : iconoDestino, draggable: true })
+            .on("dragend", ev => puntoArrastrado(tipo, ev.target))
             .addTo(mapaDestino)
-            .bindPopup(globo("Destino"));
+            .bindPopup(globo(esO ? "Recoger aquí" : "Destino"));
+          if (esO) marcadorOrigen = mk; else marcadorDestino = mk;
         }
-        marcadorDestino.setLatLng(e.latlng);
-        puntoArrastrado("destino", marcadorDestino);
+        mk.setLatLng(e.latlng);
+        puntoArrastrado(tipo, mk);
       });
     }
     setTimeout(() => {
@@ -259,7 +266,8 @@ async function actualizarMapaIndividual(tipo) {
   if (coords && mapaActual) {
     if (esOrigen) {
       if (marcadorOrigen) mapaOrigen.removeLayer(marcadorOrigen);
-      marcadorOrigen = L.marker(coords, { icon: iconoOrigen })
+      marcadorOrigen = L.marker(coords, { icon: iconoOrigen, draggable: true })
+        .on("dragend", e => puntoArrastrado("origen", e.target))
         .addTo(mapaOrigen)
         .bindPopup(globo("Recoger aquí: " + texto))
         .openPopup();
@@ -274,7 +282,7 @@ async function actualizarMapaIndividual(tipo) {
     encuadrarMapa();
     estadoEl.textContent = (esOrigen ? "🟢 Punto de recogida ubicado." : "🔴 Destino ubicado.");
   } else {
-    estadoEl.textContent = (esOrigen ? "No se encontró. Usa el botón “Usar mi ubicación” o agrega una referencia." : "No se encontró. Toca el mapa para marcar tu destino.");
+    estadoEl.textContent = (esOrigen ? "No se encontró. Usa “Usar mi ubicación” o marca el punto en el mapa." : "No se encontró. Toca el mapa para marcar tu destino.");
   }
 }
 
@@ -371,7 +379,7 @@ $("btn-ubicacion").addEventListener("click", () => {
     actualizarEnlaces();
     if (mapaOrigen) {
       if (marcadorOrigen) mapaOrigen.removeLayer(marcadorOrigen);
-      marcadorOrigen = L.marker(coords, { icon: iconoOrigen }).addTo(mapaOrigen).bindPopup("Recoger aquí").openPopup();
+      marcadorOrigen = L.marker(coords, { icon: iconoOrigen, draggable: true }).on("dragend", e => puntoArrastrado("origen", e.target)).addTo(mapaOrigen).bindPopup("Recoger aquí").openPopup();
       encuadrarMapa();
     }
     estado.textContent = `🟢 Ubicación tomada (precisión aprox. ${Math.round(pos.coords.accuracy)} m). Agrega una referencia.`;
