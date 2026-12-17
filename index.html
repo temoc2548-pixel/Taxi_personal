@@ -35,6 +35,9 @@ main{max-width:460px;margin:auto;padding:16px}
 #formulario-viaje{background:#fff;padding:18px;border-radius:20px;box-shadow:0 10px 28px rgba(11,122,85,0.15);border:1px solid #cfeadf}
 label{display:block;margin-top:12px;font-weight:700;color:#1b2a41}
 input{box-sizing:border-box;width:100%;padding:12px;margin-top:4px;background:#fff;border:2px solid #cfeadf;border-radius:10px;font:inherit;transition:border-color 0.2s,box-shadow 0.2s}
+input[type=date],input[type=time]{text-align:center;text-align-last:center;min-height:48px}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:center}
+input[type=date]::-webkit-datetime-edit,input[type=time]::-webkit-datetime-edit{display:flex;justify-content:center}
 input:focus{outline:none;border-color:#19b98a;box-shadow:0 0 0 3px rgba(25,185,138,0.25)}
 a.btn,button.btn{display:block;width:100%;box-sizing:border-box;text-align:center;background:linear-gradient(135deg,#12305a 0%,#1d4f91 100%);color:#fff;padding:15px;border:none;border-radius:10px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;box-shadow:0 4px 12px rgba(11,107,58,0.25)}
 #ruta{background:linear-gradient(135deg,#12b886 0%,#0b7a55 100%);margin:16px 0 10px;box-shadow:0 4px 12px rgba(11,122,85,0.25)}
@@ -43,6 +46,9 @@ input.invalido{border-color:#b00020 !important;box-shadow:0 0 0 3px rgba(176,0,3
 .tarjeta-pedido.cerrado{opacity:.55}
 #aviso{color:#b00020;font-weight:600;min-height:1.2em}
 .mapa-contenedor{margin-top:8px;margin-bottom:6px}
+.modos{display:inline-flex;gap:2px;margin:0 0 8px;padding:3px;background:#e6f7ef;border-radius:99px}
+.modo{width:auto;margin:0;border:0;background:transparent;color:#0b5c41;font:inherit;font-weight:600;font-size:13px;padding:6px 14px;border-radius:99px;cursor:pointer}
+.modo.activo{background:#0b7a55;color:#fff;box-shadow:0 2px 6px rgba(11,122,85,0.3)}
 .mapa-box{height:190px;width:100%;border-radius:10px;border:2px solid #cfeadf;z-index:1}
 .estado-mapa{font-size:13px;color:#4b5563;margin:4px 0 0;min-height:1.2em}
 .oculto{display:none !important}
@@ -109,11 +115,12 @@ header::after{background:radial-gradient(circle at 25% 82%,rgba(255,255,255,.9) 
 <label>Referencia<input id="referencia" placeholder="Ej. casa azul, junto a la tienda"></label>
 <label>A dónde vas<input id="destino"></label>
 <div class="mapa-contenedor">
-  <p style="margin:0 0 8px;padding:10px;background:#e6f7ef;border-left:4px solid #19b98a;border-radius:8px;font-size:14px;font-weight:600">👆 ¿No aparece exacto? Toca el mapa para marcar el punto (primero tu recogida y luego tu destino) o arrastra los puntos para corregirlos. Con dos dedos puedes mover o acercar el mapa.</p>
+  <p style="margin:0 0 8px;padding:10px;background:#e6f7ef;border-left:4px solid #19b98a;border-radius:8px;font-size:14px;font-weight:600">👆 ¿No aparece exacto? Elige qué marcar, toca el mapa o arrastra los puntos para corregirlos. Con dos dedos puedes mover o acercar el mapa.</p>
+  <div class="modos"><button type="button" id="modo-origen" class="modo activo">📍 Recogida</button><button type="button" id="modo-destino" class="modo">🏁 Destino</button></div>
   <div id="mapa-viaje" class="mapa-box" style="height:240px"></div>
   <p id="estado-destino" class="estado-mapa">Escribe a dónde vas o toca el mapa para marcarlo.</p>
 </div>
-<label style="margin-top:12px">Fecha y hora</label>
+<label style="margin-top:12px;text-align:center;display:block">Fecha y hora</label>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
   <input id="fecha" type="date" style="margin-top:0">
   <input id="hora" type="time" style="margin-top:0">
@@ -140,6 +147,15 @@ const $ = id => document.getElementById(id);
 const IGUALA_COORDS = [18.3456, -99.5382];
 let mapaOrigen = null;
 let mapaDestino = null;
+let modoMapa = "origen", modoTocado = false;
+function ponerModo(m, manual) {
+  modoMapa = m;
+  if (manual) modoTocado = true;
+  $("modo-origen").classList.toggle("activo", m === "origen");
+  $("modo-destino").classList.toggle("activo", m === "destino");
+}
+$("modo-origen").addEventListener("click", () => ponerModo("origen", true));
+$("modo-destino").addEventListener("click", () => ponerModo("destino", true));
 let marcadorOrigen = null;
 let marcadorDestino = null;
 
@@ -175,10 +191,7 @@ function inicializarMapasCliente() {
       agregarCapasMapa(mapaOrigen);
       // Toca el mapa para poner o mover el destino
       mapaDestino.on("click", e => {
-        let esO;
-        if (!marcadorOrigen) esO = true;
-        else if (!marcadorDestino) esO = false;
-        else esO = e.latlng.distanceTo(marcadorOrigen.getLatLng()) <= e.latlng.distanceTo(marcadorDestino.getLatLng());
+        const esO = modoMapa === "origen";
         const tipo = esO ? "origen" : "destino";
         let mk = esO ? marcadorOrigen : marcadorDestino;
         if (!mk) {
@@ -190,6 +203,7 @@ function inicializarMapasCliente() {
         }
         mk.setLatLng(e.latlng);
         puntoArrastrado(tipo, mk);
+        if (esO && !modoTocado) ponerModo("destino");
       });
     }
     setTimeout(() => {
@@ -380,6 +394,7 @@ $("btn-ubicacion").addEventListener("click", () => {
     if (mapaOrigen) {
       if (marcadorOrigen) mapaOrigen.removeLayer(marcadorOrigen);
       marcadorOrigen = L.marker(coords, { icon: iconoOrigen, draggable: true }).on("dragend", e => puntoArrastrado("origen", e.target)).addTo(mapaOrigen).bindPopup("Recoger aquí").openPopup();
+      if (!modoTocado) ponerModo("destino");
       encuadrarMapa();
     }
     estado.textContent = `🟢 Ubicación tomada (precisión aprox. ${Math.round(pos.coords.accuracy)} m). Agrega una referencia.`;
