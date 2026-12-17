@@ -318,11 +318,31 @@ try {
 } catch (e) {}
 
 // Guarda las coordenadas donde el cliente suelta el punto
+async function direccionDe(lat, lng) {
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=es&lat=${lat}&lon=${lng}`);
+    const a = (await res.json()).address || {};
+    const calle = a.road || a.pedestrian || a.residential || a.footway || "";
+    const col = a.neighbourhood || a.suburb || a.quarter || a.city_district || "";
+    return [calle && (calle + (a.house_number ? " " + a.house_number : "")), col].filter(Boolean).join(", ");
+  } catch (e) { return ""; }
+}
+// Pone "Calle, Colonia (lat,lng)" en el campo si el cliente no lo cambió mientras tanto
+async function ponerCalle(id, lat, lng, textoInicial) {
+  const dir = await direccionDe(lat, lng);
+  if (dir && $(id).value === textoInicial) {
+    $(id).value = `${dir} (${lat},${lng})`;
+    actualizarEnlaces();
+  }
+}
+
 function puntoArrastrado(tipo, marcador) {
   const esOrigen = tipo === "origen";
   clearTimeout(esOrigen ? timerOrigen : timerDestino);
   const { lat, lng } = marcador.getLatLng();
-  $(tipo).value = `Punto en mapa (${lat.toFixed(6)},${lng.toFixed(6)})`;
+  const texto = `Punto en mapa (${lat.toFixed(6)},${lng.toFixed(6)})`;
+  $(tipo).value = texto;
+  ponerCalle(tipo, lat.toFixed(6), lng.toFixed(6), texto);
   marcador.setPopupContent(esOrigen ? "Recoger aquí" : "Destino");
   $(esOrigen ? "estado-origen" : "estado-destino").textContent = esOrigen
     ? "🟢 Punto de recogida ajustado." : "🔴 Destino ajustado.";
@@ -345,7 +365,9 @@ $("btn-ubicacion").addEventListener("click", () => {
     if ($("origen").value !== antes) return;
     clearTimeout(timerOrigen);
     const coords = [pos.coords.latitude, pos.coords.longitude];
-    $("origen").value = `Mi ubicación (${coords[0].toFixed(6)},${coords[1].toFixed(6)})`;
+    const textoGps = `Mi ubicación (${coords[0].toFixed(6)},${coords[1].toFixed(6)})`;
+    $("origen").value = textoGps;
+    ponerCalle("origen", coords[0].toFixed(6), coords[1].toFixed(6), textoGps);
     actualizarEnlaces();
     if (mapaOrigen) {
       if (marcadorOrigen) mapaOrigen.removeLayer(marcadorOrigen);
@@ -395,7 +417,7 @@ $("telefono").addEventListener("input", e => {
 
 const punto = id => puntoTexto($(id).value);
 function puntoTexto(texto) {
-  const gps = texto.match(/^(?:Mi ubicación|Punto en mapa) \((-?[\d.]+),(-?[\d.]+)\)$/);
+  const gps = texto.match(/\((-?\d+\.\d+),(-?\d+\.\d+)\)\s*$/);
   return encodeURIComponent(gps ? gps[1] + "," + gps[2] : texto.trim() + ", Iguala de la Independencia, Guerrero");
 }
 
@@ -523,7 +545,7 @@ function enlace(texto, url, clase) {
   return a;
 }
 const lugar = t => {
-  const gps = t.match(/^(?:Mi ubicación|Punto en mapa) \((-?[\d.]+),(-?[\d.]+)\)$/);
+  const gps = t.match(/\((-?\d+\.\d+),(-?\d+\.\d+)\)\s*$/);
   return encodeURIComponent(gps ? gps[1] + "," + gps[2] : t + ", Iguala de la Independencia, Guerrero");
 };
 
@@ -589,7 +611,11 @@ function avisarTelegram(d) {
     const punto = t => gps(t) || t + ", Iguala, Guerrero";
     const ver = t => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(punto(t));
     const ruta = "https://www.google.com/maps/dir/?api=1&origin=" + encodeURIComponent(punto(d.origen)) + "&destination=" + encodeURIComponent(punto(d.destino));
-    const lugar = (t, gpsTxt) => gps(t) ? gpsTxt : t;
+    const lugar = (t, gpsTxt) => {
+      if (!gps(t)) return t;
+      const dir = t.replace(/\s*\((-?\d+\.\d+),(-?\d+\.\d+)\)\s*$/, "").trim();
+      return (!dir || /^(Mi ubicación|Punto en mapa)$/.test(dir)) ? gpsTxt : dir + " (GPS)";
+    };
     const meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
     const [y, mo, dia] = d.fecha.split("-").map(Number);
     const [h, mi] = d.hora.split(":").map(Number);
