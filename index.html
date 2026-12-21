@@ -86,6 +86,14 @@ header{padding-bottom:46px}
 @keyframes pasa{from{left:-70px}to{left:100%}}
 @keyframes rebote{from{transform:translateY(0)}to{transform:translateY(-1.5px)}}
 @media (prefers-reduced-motion:reduce){.taxi{animation:none;left:20px}}
+
+/* Animación al enviar el pedido */
+.envio{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#0b7a55 0%,#19b98a 100%);color:#fff;font-size:28px;font-weight:600;text-align:center;padding:0 20px;transition:opacity .5s}
+.envio.sale{opacity:0}
+.envio small{display:block;margin-top:6px;font-size:15px;font-weight:400;opacity:.9}
+.envio-calle{position:relative;width:100%;height:60px;margin-top:26px;border-bottom:3px dashed rgba(255,255,255,0.45)}
+.envio-taxi{position:absolute;bottom:-2px;left:-120px;width:104px;height:46px;animation:envioPasa 1.7s ease-in forwards}
+@keyframes envioPasa{from{left:-120px}to{left:100%}}
 </style>
 </head>
 <body>
@@ -570,6 +578,7 @@ $("pedir").addEventListener("click", async () => {
     $("aviso").textContent = "";
     ver("formulario-viaje", false);
     ver("confirmacion-cliente", true);
+    animacionEnvio();
     $("confirmacion-cliente").scrollIntoView({ behavior: "smooth", block: "center" });
   } catch (e) {
     console.error(e);
@@ -688,6 +697,17 @@ function avisarTelegram(d) {
       })
     }).catch(() => {});
   } catch (e) {}
+}
+
+// Animación: el taxi cruza la pantalla cuando el pedido sale
+function animacionEnvio() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const o = document.createElement("div");
+  o.className = "envio";
+  o.innerHTML = '<div>¡Pedido enviado!<small>Te contactamos por WhatsApp</small></div><div class="envio-calle"><svg class="envio-taxi" viewBox="0 0 64 28"><rect x="28" y="0.5" width="8" height="3" rx="1" fill="#12305a"/><path d="M4 21V15Q4 12 7 11L14 10L19 4Q20 3 22 3H40Q42 3 43 4L48 10L57 11Q60 12 60 15V21Z" fill="#ffc233"/><path d="M20 10L23.5 5.5H31V10Z" fill="#e6f7ef"/><path d="M33 10V5.5H40L44 10Z" fill="#e6f7ef"/><rect x="57" y="13" width="3.5" height="3" rx="1" fill="#fffbe0"/><circle cx="16" cy="21" r="4.6" fill="#12305a"/><circle cx="16" cy="21" r="1.8" fill="#fff"/><circle cx="48" cy="21" r="4.6" fill="#12305a"/><circle cx="48" cy="21" r="1.8" fill="#fff"/></svg></div>';
+  document.body.appendChild(o);
+  setTimeout(() => o.classList.add("sale"), 1900);
+  setTimeout(() => o.remove(), 2450);
 }
 
 let pantalla = null;
