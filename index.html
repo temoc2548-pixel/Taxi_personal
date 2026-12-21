@@ -77,6 +77,15 @@ header::after{background:radial-gradient(circle at 25% 82%,rgba(255,255,255,.9) 
 #formulario-viaje{animation:resplandor 4s ease-in-out infinite}
 @keyframes resplandor{0%,100%{box-shadow:0 10px 28px rgba(11,122,85,.15),0 0 0 0 rgba(25,185,138,0)}50%{box-shadow:0 10px 28px rgba(11,122,85,.15),0 0 20px 4px rgba(25,185,138,.38)}}
 @media (prefers-reduced-motion:reduce){header::before,header::after,#formulario-viaje{animation:none}}
+
+/* Saludo y taxi que recorre el encabezado */
+header{padding-bottom:46px}
+#saludo{display:inline-block;margin:10px 0 0;padding:6px 14px;background:rgba(255,255,255,0.2);border-radius:99px;font-weight:600;font-size:14.5px}
+.calle{position:absolute;left:0;right:0;bottom:0;height:34px;pointer-events:none;border-bottom:3px dashed rgba(255,255,255,0.4);margin-bottom:10px}
+.taxi{position:absolute;left:0;bottom:-1px;animation:pasa 14s linear infinite,rebote .45s ease-in-out infinite alternate;filter:drop-shadow(0 2px 2px rgba(0,0,0,0.2))}
+@keyframes pasa{from{left:-70px}to{left:100%}}
+@keyframes rebote{from{transform:translateY(0)}to{transform:translateY(-1.5px)}}
+@media (prefers-reduced-motion:reduce){.taxi{animation:none;left:20px}}
 </style>
 </head>
 <body>
@@ -84,6 +93,17 @@ header::after{background:radial-gradient(circle at 25% 82%,rgba(255,255,255,.9) 
 <button id="btn-admin" type="button">Central</button>
 <h1 style="padding-right:80px">Taxi Seguro Iguala</h1>
 <p id="subtitulo">Fácil y confiable · Iguala, Gro.</p>
+<p id="saludo"></p>
+<div class="calle" aria-hidden="true">
+  <svg class="taxi" viewBox="0 0 64 28" width="54" height="24">
+    <rect x="28" y="0.5" width="8" height="3" rx="1" fill="#12305a"/>
+    <path d="M4 21V15Q4 12 7 11L14 10L19 4Q20 3 22 3H40Q42 3 43 4L48 10L57 11Q60 12 60 15V21Z" fill="#ffc233"/>
+    <path d="M20 10L23.5 5.5H31V10Z" fill="#e6f7ef"/><path d="M33 10V5.5H40L44 10Z" fill="#e6f7ef"/>
+    <rect x="57" y="13" width="3.5" height="3" rx="1" fill="#fffbe0"/>
+    <circle cx="16" cy="21" r="4.6" fill="#12305a"/><circle cx="16" cy="21" r="1.8" fill="#fff"/>
+    <circle cx="48" cy="21" r="4.6" fill="#12305a"/><circle cx="48" cy="21" r="1.8" fill="#fff"/>
+  </svg>
+</div>
 </header>
 <main>
 <section id="panel-central" class="oculto">
@@ -142,6 +162,12 @@ header::after{background:radial-gradient(circle at 25% 82%,rgba(255,255,255,.9) 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>
 const $ = id => document.getElementById(id);
+
+// Saludo según la hora
+(() => {
+  const h = new Date().getHours();
+  $("saludo").textContent = h < 12 ? "☀️ Buenos días, ¿a dónde vamos?" : h < 20 ? "🌤️ Buenas tardes, ¿a dónde vamos?" : "🌙 Buenas noches, ¿necesitas un taxi?";
+})();
 
 // Coordenadas base de Iguala de la Independencia, Guerrero
 const IGUALA_COORDS = [18.3456, -99.5382];
