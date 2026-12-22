@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Taxi Seguro Iguala</title>
+<script>
+(function () {
+  var h = new Date().getHours();
+  if (h >= 20 || h < 6) document.documentElement.classList.add("noche");
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -94,6 +100,31 @@ header{padding-bottom:46px}
 .envio-calle{position:relative;width:100%;height:60px;margin-top:26px;border-bottom:3px dashed rgba(255,255,255,0.45)}
 .envio-taxi{position:absolute;bottom:-2px;left:-120px;width:104px;height:46px;animation:envioPasa 1.7s ease-in forwards}
 @keyframes envioPasa{from{left:-120px}to{left:100%}}
+
+/* Modo noche (automático de 8 pm a 6 am) */
+html.noche{color-scheme:dark}
+.noche body{background:linear-gradient(180deg,#0b1623 0%,#0f2a30 100%);color:#e8f1f8}
+.noche header{background:linear-gradient(135deg,#064e3b 0%,#0f766e 100%);box-shadow:0 6px 20px rgba(0,0,0,0.5)}
+.noche #formulario-viaje,.noche .modal-pin{background:#13253a;border-color:#24465f;box-shadow:0 10px 28px rgba(0,0,0,0.45)}
+.noche .tarjeta-pedido{background:#13253a;border-color:#24465f;border-left-color:#19b98a;box-shadow:0 6px 16px rgba(0,0,0,0.4)}
+.noche label{color:#e8f1f8}
+.noche input{background:#0e1d2e;color:#e8f1f8;border-color:#2b5575}
+.noche input::placeholder{color:#7f98ad}
+.noche input:focus{border-color:#19b98a}
+.noche a.btn,.noche button.btn{background:linear-gradient(135deg,#12b886 0%,#0b7a55 100%)}
+.noche #ruta{background:linear-gradient(135deg,#0f766e 0%,#115e59 100%)}
+.noche #btn-ubicacion{background:#1d4f91}
+.noche p[style*="e6f7ef"]{background:#0f3a33 !important;color:#d3f5e8}
+.noche .modos{background:#0e1d2e}
+.noche .modo{color:#a7e8d0}
+.noche .modo.activo{color:#fff}
+.noche .mapa-box,.noche .mapa-central-box{border-color:#2b5575}
+.noche .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9)}
+.noche .estado-mapa{color:#9fb4c7}
+.noche .estado-tag{background:#0f3a33;color:#a7f3d0}
+.noche #aviso{color:#ff8a80}
+.noche .caja-exito{background:#0f3a33;border-color:#19b98a;box-shadow:none}
+.noche .caja-exito h2{color:#6ee7b7}
 </style>
 </head>
 <body>
